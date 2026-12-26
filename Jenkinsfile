@@ -43,15 +43,16 @@ pipeline {
             }
         }
        stage('SonarQube Analysis') {
-       steps {
+    steps {
         withSonarQubeEnv('SonarQube-Server') {
             sh '''
-                mvn sonar:sonar \
+                mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
                   -Dsonar.projectKey=jenkins-devsecops-capstone
             '''
-              }
         }
-      }
+    }
+}
+
 
       stage('Quality Gate') {
        steps {
