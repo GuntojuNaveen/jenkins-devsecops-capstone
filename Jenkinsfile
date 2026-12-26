@@ -42,6 +42,24 @@ pipeline {
                 sh 'mvn test'
             }
         }
+       stage('SonarQube Analysis') {
+       steps {
+        withSonarQubeEnv('SonarQube-Server') {
+            sh '''
+                mvn sonar:sonar \
+                  -Dsonar.projectKey=jenkins-devsecops-capstone
+            '''
+              }
+        }
+      }
+
+      stage('Quality Gate') {
+       steps {
+        timeout(time: 10, unit: 'MINUTES') {
+            waitForQualityGate abortPipeline: true
+        }
+      }
+     }
 
         stage('Docker Build') {
             steps {
