@@ -2,6 +2,11 @@ pipeline {
     agent {
         label 'stapp01'
     }
+    environment {
+    AWS_REGION = 'ap-south-1'
+    AWS_ACCOUNT_ID = '300134865957'
+    ECR_REPOSITORY = 'jenkins-devsecops-capstone'
+    }
 
     options {
         timestamps()
@@ -63,12 +68,55 @@ pipeline {
      }
 
         stage('Docker Build') {
-            steps {
-                sh '''
-                    docker build -t jenkins-devsecops-capstone:${BUILD_NUMBER} .
-                '''
+    steps {
+        script {
+            env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+        }
+
+        sh '''
+            docker build -t ${ECR_REPOSITORY}:${IMAGE_TAG} .
+        '''
+        }
+        }
+      stage('Trivy Scan') {
+    steps {
+        sh '''
+            trivy image \
+              --scanners vuln \
+              --severity CRITICAL \
+              --exit-code 1 \
+              ${ECR_REPOSITORY}:${IMAGE_TAG}
+        '''
+    }
+}
+stage('Push to ECR') {
+    when {
+        allOf {
+            branch 'main'
+            not {
+                changeRequest()
             }
         }
+    }
+
+    steps {
+        sh '''
+            aws ecr get-login-password \
+              --region ${AWS_REGION} \
+            | docker login \
+              --username AWS \
+              --password-stdin \
+              ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+
+            docker tag \
+              ${ECR_REPOSITORY}:${IMAGE_TAG} \
+              ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${IMAGE_TAG}
+
+            docker push \
+              ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${IMAGE_TAG}
+        '''
+    }
+}
     }
 
     post {
